@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">USSD Automator</string>
+    <string name="accessibility_service_description">Allows USSD Automator to interact with multi-step USSD dialogs on carriers that do not support USSD code chaining.</string>
+</resources>

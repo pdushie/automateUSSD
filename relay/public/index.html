@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>USSD Automator — Relay</title>
+  <style>
+    :root {
+      --primary: #1a237e; --primary-hover: #283593;
+      --success: #2e7d32; --danger: #c62828;
+      --bg: #f0f2f5; --card: #fff; --border: #e0e0e0;
+      --text: #212121; --muted: #616161;
+      --radius: 10px; --shadow: 0 2px 8px rgba(0,0,0,0.09);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .header { background: var(--primary); color: #fff; padding: 0.9rem 1.5rem; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.3); position: sticky; top: 0; z-index: 100; }
+    .header-title { font-size: 1.15rem; font-weight: 700; }
+    .header-badge { background: rgba(255,255,255,0.18); border-radius: 20px; padding: 0.2rem 0.7rem; font-size: 0.75rem; letter-spacing: 0.3px; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    .stack { display: flex; flex-direction: column; gap: 1.5rem; }
+    .card { background: var(--card); border-radius: var(--radius); padding: 1.4rem; box-shadow: var(--shadow); }
+    .card-title { font-size: 0.95rem; font-weight: 700; color: var(--primary); margin-bottom: 1.1rem; padding-bottom: 0.75rem; border-bottom: 2px solid #e8eaf6; display: flex; align-items: center; justify-content: space-between; }
+    .settings-bar { background: var(--card); border-radius: var(--radius); padding: 1rem 1.4rem; margin-bottom: 1.5rem; box-shadow: var(--shadow); display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
+    .fg { margin-bottom: 0.9rem; flex: 1; min-width: 160px; }
+    .fg:last-child { margin-bottom: 0; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--text); margin-bottom: 0.28rem; }
+    .hint { font-size: 0.74rem; color: var(--muted); margin-bottom: 0.28rem; line-height: 1.4; }
+    input[type="text"], input[type="number"], input[type="password"] { width: 100%; padding: 0.55rem 0.8rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.875rem; color: var(--text); background: #fafafa; transition: border-color 0.15s; }
+    input:focus { outline: none; border-color: var(--primary); background: #fff; }
+    .step-row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.45rem; }
+    .step-num { font-size: 0.78rem; font-weight: 600; color: var(--muted); min-width: 22px; text-align: right; flex-shrink: 0; }
+    .step-row input { flex: 1; }
+    .btn-icon { background: none; border: 1px solid #ffcdd2; border-radius: 6px; padding: 0.45rem 0.55rem; cursor: pointer; color: var(--danger); font-size: 0.85rem; line-height: 1; flex-shrink: 0; transition: background 0.15s; }
+    .btn-icon:hover { background: #ffebee; }
+    .add-step-btn { background: none; border: 1px dashed var(--primary); color: var(--primary); border-radius: 6px; padding: 0.45rem 1rem; cursor: pointer; font-size: 0.82rem; width: 100%; font-weight: 600; margin-top: 0.25rem; transition: background 0.15s; }
+    .add-step-btn:hover { background: #e8eaf6; }
+    .btn { padding: 0.62rem 1.2rem; border-radius: 7px; font-size: 0.875rem; font-weight: 700; cursor: pointer; border: none; transition: opacity 0.15s, transform 0.1s; letter-spacing: 0.2px; }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #1b5e20; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #b71c1c; }
+    .btn-outline { background: none; border: 1px solid var(--primary); color: var(--primary); }
+    .btn-outline:hover:not(:disabled) { background: #e8eaf6; }
+    .btn-sm { padding: 0.3rem 0.65rem; font-size: 0.78rem; }
+    .btn-group { display: flex; gap: 0.65rem; margin-top: 1.1rem; flex-wrap: wrap; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .task-item { background: #f5f5f5; border-radius: 8px; padding: 0.75rem 0.9rem; margin-bottom: 0.55rem; display: flex; align-items: center; gap: 0.6rem; border-left: 3px solid var(--primary); }
+    .task-info { flex: 1; min-width: 0; }
+    .task-name { font-weight: 600; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .task-meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .task-actions { display: flex; gap: 0.35rem; flex-shrink: 0; }
+    .results-list { max-height: 370px; overflow-y: auto; }
+    .result-item { background: #f1f8e9; border-radius: 8px; padding: 0.7rem 0.9rem; margin-bottom: 0.5rem; border-left: 3px solid var(--success); }
+    .result-item.fail { background: #ffebee; border-left-color: var(--danger); }
+    .result-meta { font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; }
+    .result-text { font-size: 0.85rem; white-space: pre-wrap; word-break: break-word; }
+    /* Device status */
+    .device-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .device-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.75rem; background: #f5f5f5; border-radius: 7px; }
+    .device-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .device-dot.on { background: var(--success); }
+    .device-dot.off { background: #9e9e9e; }
+    .device-id { font-size: 0.875rem; font-weight: 600; flex: 1; }
+    .device-label { font-size: 0.75rem; color: var(--muted); }
+    .empty { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 1.8rem 0; }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff; border-radius: 50%; animation: spin 0.65s linear infinite; vertical-align: middle; margin-right: 5px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: #323232; color: #fff; padding: 0.65rem 1.1rem; border-radius: 8px; font-size: 0.84rem; box-shadow: 0 4px 14px rgba(0,0,0,0.25); z-index: 999; transition: opacity 0.3s, transform 0.3s; }
+    .toast.hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-title">&#9889; USSD Automator</span>
+  <span class="header-badge">Relay Server</span>
+</div>
+
+<div class="container">
+
+  <!-- Settings -->
+  <div class="settings-bar">
+    <div class="fg" style="flex:2">
+      <label>API Token</label>
+      <input type="password" id="apiToken" placeholder="Leave blank if no API_TOKEN is configured" />
+    </div>
+    <div class="fg">
+      <label>Device ID</label>
+      <input type="text" id="defaultDeviceId" placeholder="default" value="default" />
+    </div>
+    <button class="btn btn-outline" onclick="saveSettings()">Save</button>
+  </div>
+
+  <div class="grid">
+
+    <!-- Left: Task Builder -->
+    <div class="card">
+      <div class="card-title">&#128295; Task Builder</div>
+      <div class="fg">
+        <label>Task Name <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+        <input type="text" id="taskName" placeholder="e.g. Check Balance" />
+      </div>
+      <div class="fg">
+        <label>USSD Code <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="ussdCode" placeholder="e.g. *123#" />
+      </div>
+      <div class="fg">
+        <label>Input Sequence</label>
+        <p class="hint">Ordered follow-up inputs sent after each carrier prompt</p>
+        <div id="stepsList"></div>
+        <button class="add-step-btn" onclick="addStep()">+ Add Step</button>
+      </div>
+      <div class="row2">
+        <div class="fg">
+          <label>Repeat Count</label>
+          <input type="number" id="repeatCount" value="1" min="1" max="100" />
+        </div>
+        <div class="fg">
+          <label>SIM Slot</label>
+          <p class="hint">-1 default · 0 SIM 1 · 1 SIM 2</p>
+          <input type="number" id="simSlot" value="-1" min="-1" max="5" />
+        </div>
+      </div>
+      <div class="fg">
+        <label>Device ID <span style="color:var(--muted);font-weight:400">(overrides default)</span></label>
+        <input type="text" id="taskDeviceId" placeholder="default" />
+      </div>
+      <div class="fg">
+        <label>Error Callback URL <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+        <p class="hint">Receives a POST if any USSD step fails</p>
+        <input type="text" id="callbackUrl" placeholder="https://your-server.example.com/ussd-error" />
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-outline" onclick="saveTask()">&#128190; Save Task</button>
+        <button class="btn btn-success" id="runBtn" onclick="runTask()">&#9654; Run Now</button>
+        <button class="btn btn-outline" onclick="clearBuilder()" style="margin-left:auto">Clear</button>
+      </div>
+    </div>
+
+    <!-- Right -->
+    <div class="stack">
+
+      <!-- Device Status -->
+      <div class="card">
+        <div class="card-title">
+          <span>&#128241; Connected Devices</span>
+          <button class="btn btn-outline btn-sm" onclick="refreshStatus()">&#8635; Refresh</button>
+        </div>
+        <div id="deviceList"><div class="empty">Loading&hellip;</div></div>
+      </div>
+
+      <!-- Saved Tasks -->
+      <div class="card">
+        <div class="card-title">
+          <span>&#128203; Saved Tasks</span>
+          <button class="btn btn-outline btn-sm" onclick="clearAllTasks()">Clear All</button>
+        </div>
+        <div id="tasksList"></div>
+      </div>
+
+      <!-- Results -->
+      <div class="card">
+        <div class="card-title">
+          <span>&#128202; Results</span>
+          <button class="btn btn-outline btn-sm" onclick="clearResults()">Clear</button>
+        </div>
+        <div class="results-list" id="resultsList">
+          <div class="empty">No results yet.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script>
+  let steps = [];
+  let results = [];
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('apiToken').value = localStorage.getItem('ussd_api_token') || '';
+    document.getElementById('defaultDeviceId').value = localStorage.getItem('ussd_device_id') || 'default';
+    renderSteps();
+    renderTasks();
+    refreshStatus();
+    setInterval(refreshStatus, 15_000);
+  });
+
+  function saveSettings() {
+    const token = document.getElementById('apiToken').value.trim();
+    const deviceId = document.getElementById('defaultDeviceId').value.trim() || 'default';
+    if (token) localStorage.setItem('ussd_api_token', token);
+    else localStorage.removeItem('ussd_api_token');
+    localStorage.setItem('ussd_device_id', deviceId);
+    showToast('Settings saved.');
+  }
+
+  // ── Device Status ──────────────────────────────────────────────────────────
+  async function refreshStatus() {
+    try {
+      const headers = {};
+      const token = localStorage.getItem('ussd_api_token');
+      if (token) headers['X-Api-Token'] = token;
+      const res = await fetch('/status', { headers });
+      const data = await res.json();
+      const el = document.getElementById('deviceList');
+      if (!data.devices || !data.devices.length) {
+        el.innerHTML = '<div class="empty">No devices connected. Open the app and connect to this relay.</div>';
+        return;
+      }
+      el.innerHTML = '<div class="device-list">' + data.devices.map(d => `
+        <div class="device-row">
+          <div class="device-dot ${d.connected ? 'on' : 'off'}"></div>
+          <span class="device-id">${esc(d.deviceId)}</span>
+          <span class="device-label">${d.connected ? 'Online' : 'Offline'}</span>
+        </div>
+      `).join('') + '</div>';
+    } catch (_) {}
+  }
+
+  // ── Steps ─────────────────────────────────────────────────────────────────
+  function addStep(value) {
+    steps.push(value !== undefined ? value : '');
+    renderSteps();
+    setTimeout(() => {
+      const inputs = document.querySelectorAll('#stepsList input');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    }, 30);
+  }
+  function removeStep(i) { steps.splice(i, 1); renderSteps(); }
+  function updateStep(i, v) { steps[i] = v; }
+  function renderSteps() {
+    const el = document.getElementById('stepsList');
+    if (!steps.length) { el.innerHTML = ''; return; }
+    el.innerHTML = steps.map((s, i) => `
+      <div class="step-row">
+        <span class="step-num">${i + 1}.</span>
+        <input type="text" value="${esc(s)}" placeholder="e.g. ${i + 1}" oninput="updateStep(${i}, this.value)" />
+        <button class="btn-icon" onclick="removeStep(${i})" title="Remove">&#10005;</button>
+      </div>
+    `).join('');
+  }
+
+  // ── Saved Tasks ───────────────────────────────────────────────────────────
+  function getTasks() {
+    try { return JSON.parse(localStorage.getItem('ussd_tasks') || '[]'); } catch { return []; }
+  }
+  function buildTask() {
+    const deviceId = document.getElementById('taskDeviceId').value.trim()
+                  || localStorage.getItem('ussd_device_id') || 'default';
+    return {
+      id: Date.now(),
+      name: document.getElementById('taskName').value.trim()
+              || document.getElementById('ussdCode').value.trim() || 'Unnamed Task',
+      ussdCode: document.getElementById('ussdCode').value.trim(),
+      sequence: steps.map(s => s.trim()).filter(Boolean),
+      repeatCount: Math.max(1, parseInt(document.getElementById('repeatCount').value) || 1),
+      simSlot: parseInt(document.getElementById('simSlot').value) ?? -1,
+      deviceId,
+      callbackUrl: document.getElementById('callbackUrl').value.trim(),
+    };
+  }
+  function saveTask() {
+    if (!document.getElementById('ussdCode').value.trim()) { showToast('Enter a USSD code first.'); return; }
+    const task = buildTask();
+    const list = getTasks();
+    list.unshift(task);
+    localStorage.setItem('ussd_tasks', JSON.stringify(list));
+    renderTasks();
+    showToast(`"${task.name}" saved.`);
+  }
+  function loadTaskById(id) {
+    const task = getTasks().find(t => t.id === id);
+    if (!task) return;
+    document.getElementById('taskName').value = task.name || '';
+    document.getElementById('ussdCode').value = task.ussdCode || '';
+    document.getElementById('repeatCount').value = task.repeatCount ?? 1;
+    document.getElementById('simSlot').value = task.simSlot ?? -1;
+    document.getElementById('taskDeviceId').value = task.deviceId || '';
+    document.getElementById('callbackUrl').value = task.callbackUrl || '';
+    steps = [...(task.sequence || [])];
+    renderSteps();
+    showToast('Task loaded.');
+  }
+  function runSavedTaskById(id) { loadTaskById(id); setTimeout(runTask, 80); }
+  function deleteTask(id) {
+    localStorage.setItem('ussd_tasks', JSON.stringify(getTasks().filter(t => t.id !== id)));
+    renderTasks(); showToast('Task deleted.');
+  }
+  function clearAllTasks() {
+    if (!confirm('Delete all saved tasks?')) return;
+    localStorage.removeItem('ussd_tasks'); renderTasks(); showToast('All tasks cleared.');
+  }
+  function clearBuilder() {
+    ['taskName','ussdCode','taskDeviceId','callbackUrl'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('repeatCount').value = '1';
+    document.getElementById('simSlot').value = '-1';
+    steps = []; renderSteps();
+  }
+  function renderTasks() {
+    const list = getTasks();
+    const el = document.getElementById('tasksList');
+    if (!list.length) { el.innerHTML = '<div class="empty">No saved tasks yet.</div>'; return; }
+    el.innerHTML = list.map(t => `
+      <div class="task-item">
+        <div class="task-info">
+          <div class="task-name">${esc(t.name)}</div>
+          <div class="task-meta">${esc(t.ussdCode)} &middot; ${t.sequence.length} step(s) &middot; &times;${t.repeatCount} &middot; ${esc(t.deviceId || 'default')}</div>
+        </div>
+        <div class="task-actions">
+          <button class="btn btn-outline btn-sm" onclick="loadTaskById(${t.id})">Edit</button>
+          <button class="btn btn-success btn-sm" onclick="runSavedTaskById(${t.id})">&#9654; Run</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteTask(${t.id})">&#10005;</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ── Execution ─────────────────────────────────────────────────────────────
+  async function runTask() {
+    const ussdCode = document.getElementById('ussdCode').value.trim();
+    if (!ussdCode) { showToast('Enter a USSD code first.'); return; }
+
+    const repeatCount = Math.max(1, Math.min(100, parseInt(document.getElementById('repeatCount').value) || 1));
+    const simSlot = parseInt(document.getElementById('simSlot').value);
+    const sequence = steps.map(s => s.trim()).filter(Boolean);
+    const deviceId = document.getElementById('taskDeviceId').value.trim()
+                  || localStorage.getItem('ussd_device_id') || 'default';
+    const callbackUrl = document.getElementById('callbackUrl').value.trim();
+    const token = localStorage.getItem('ussd_api_token') || '';
+
+    const btn = document.getElementById('runBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Running&hellip;';
+
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['X-Api-Token'] = token;
+      const body = { ussdCode, sequence, repeatCount, simSlot: isNaN(simSlot) ? -1 : simSlot, deviceId };
+      if (callbackUrl) body.callbackUrl = callbackUrl;
+
+      const res = await fetch('/run-ussd', { method: 'POST', headers, body: JSON.stringify(body) });
+      const data = await res.json();
+      const now = new Date();
+
+      if (!res.ok || !data.success) {
+        pushResult({ success: false, label: ussdCode, text: data.error || `HTTP ${res.status}`, time: now });
+        showToast('Request failed. See results.');
+      } else {
+        (data.responses || []).forEach((r, i) => {
+          const label = i === 0 ? ussdCode : (sequence[i - 1] || `step ${i}`);
+          pushResult({ success: r.success, label, text: r.response, time: now, index: i });
+        });
+        showToast(`Done — ${data.responses.length} response(s) received.`);
+      }
+    } catch (err) {
+      pushResult({ success: false, label: ussdCode, text: `Network error: ${err.message}`, time: new Date() });
+      showToast('Network error.');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '&#9654; Run Now';
+    }
+  }
+
+  function pushResult(e) { results.unshift(e); renderResults(); }
+  function clearResults() { results = []; renderResults(); }
+  function renderResults() {
+    const el = document.getElementById('resultsList');
+    if (!results.length) { el.innerHTML = '<div class="empty">No results yet.</div>'; return; }
+    el.innerHTML = results.map(r => `
+      <div class="result-item ${r.success ? '' : 'fail'}">
+        <div class="result-meta">${fmtTime(r.time)} · ${esc(r.label)}${r.index !== undefined ? ` · Step ${r.index}` : ''}</div>
+        <div class="result-text">${esc(r.text || '')}</div>
+      </div>
+    `).join('');
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function fmtTime(t) { try { return new Date(t).toLocaleTimeString(); } catch { return ''; } }
+  let _tt;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.remove('hidden');
+    clearTimeout(_tt); _tt = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>USSD Automator</title>
+  <style>
+    :root {
+      --primary: #1a237e;
+      --primary-hover: #283593;
+      --success: #2e7d32;
+      --danger: #c62828;
+      --bg: #f0f2f5;
+      --card: #ffffff;
+      --border: #e0e0e0;
+      --text: #212121;
+      --muted: #616161;
+      --radius: 10px;
+      --shadow: 0 2px 8px rgba(0,0,0,0.09);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ── Header ── */
+    .header {
+      background: var(--primary); color: #fff;
+      padding: 0.9rem 1.5rem;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .header-title { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.3px; }
+    .status-pill {
+      background: rgba(255,255,255,0.15); border-radius: 20px;
+      padding: 0.25rem 0.75rem; font-size: 0.78rem;
+      display: flex; align-items: center; gap: 0.4rem;
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #66bb6a; flex-shrink: 0; }
+
+    /* ── Layout ── */
+    .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    .stack { display: flex; flex-direction: column; gap: 1.5rem; }
+
+    /* ── Card ── */
+    .card { background: var(--card); border-radius: var(--radius); padding: 1.4rem; box-shadow: var(--shadow); }
+    .card-title {
+      font-size: 0.95rem; font-weight: 700; color: var(--primary);
+      margin-bottom: 1.1rem; padding-bottom: 0.75rem;
+      border-bottom: 2px solid #e8eaf6;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    /* ── Settings bar ── */
+    .settings-bar {
+      background: var(--card); border-radius: var(--radius);
+      padding: 1rem 1.4rem; margin-bottom: 1.5rem;
+      box-shadow: var(--shadow);
+      display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap;
+    }
+    .settings-bar .fg { flex: 1; min-width: 200px; }
+
+    /* ── Form ── */
+    .fg { margin-bottom: 0.9rem; }
+    .fg:last-child { margin-bottom: 0; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--text); margin-bottom: 0.28rem; }
+    .hint { font-size: 0.74rem; color: var(--muted); margin-bottom: 0.28rem; line-height: 1.4; }
+    input[type="text"], input[type="number"], input[type="password"] {
+      width: 100%; padding: 0.55rem 0.8rem;
+      border: 1px solid var(--border); border-radius: 6px;
+      font-size: 0.875rem; color: var(--text); background: #fafafa;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    input:focus { outline: none; border-color: var(--primary); background: #fff; }
+
+    /* ── Step rows ── */
+    .step-row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.45rem; }
+    .step-num { font-size: 0.78rem; font-weight: 600; color: var(--muted); min-width: 22px; text-align: right; flex-shrink: 0; }
+    .step-row input { flex: 1; }
+    .btn-icon {
+      background: none; border: 1px solid #ffcdd2; border-radius: 6px;
+      padding: 0.45rem 0.55rem; cursor: pointer; color: var(--danger);
+      font-size: 0.85rem; line-height: 1; flex-shrink: 0; transition: background 0.15s;
+    }
+    .btn-icon:hover { background: #ffebee; }
+    .add-step-btn {
+      background: none; border: 1px dashed var(--primary); color: var(--primary);
+      border-radius: 6px; padding: 0.45rem 1rem; cursor: pointer;
+      font-size: 0.82rem; width: 100%; font-weight: 600; margin-top: 0.25rem;
+      transition: background 0.15s;
+    }
+    .add-step-btn:hover { background: #e8eaf6; }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 0.62rem 1.2rem; border-radius: 7px;
+      font-size: 0.875rem; font-weight: 700; cursor: pointer; border: none;
+      transition: opacity 0.15s, transform 0.1s; letter-spacing: 0.2px;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #1b5e20; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #b71c1c; }
+    .btn-outline { background: none; border: 1px solid var(--primary); color: var(--primary); }
+    .btn-outline:hover:not(:disabled) { background: #e8eaf6; }
+    .btn-sm { padding: 0.3rem 0.65rem; font-size: 0.78rem; }
+    .btn-group { display: flex; gap: 0.65rem; margin-top: 1.1rem; flex-wrap: wrap; }
+
+    /* ── Two-col form row ── */
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+    /* ── Task list ── */
+    .task-item {
+      background: #f5f5f5; border-radius: 8px; padding: 0.75rem 0.9rem;
+      margin-bottom: 0.55rem; display: flex; align-items: center; gap: 0.6rem;
+      border-left: 3px solid var(--primary);
+    }
+    .task-info { flex: 1; min-width: 0; }
+    .task-name { font-weight: 600; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .task-meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .task-actions { display: flex; gap: 0.35rem; flex-shrink: 0; }
+
+    /* ── Results ── */
+    .results-list { max-height: 370px; overflow-y: auto; }
+    .result-item {
+      background: #f1f8e9; border-radius: 8px; padding: 0.7rem 0.9rem;
+      margin-bottom: 0.5rem; border-left: 3px solid var(--success);
+    }
+    .result-item.fail { background: #ffebee; border-left-color: var(--danger); }
+    .result-meta { font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; }
+    .result-text { font-size: 0.85rem; white-space: pre-wrap; word-break: break-word; }
+
+    /* ── Empty state ── */
+    .empty { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 1.8rem 0; }
+
+    /* ── Queue ── */
+    .queue-item {
+      background: #f5f5f5; border-radius: 8px; padding: 0.65rem 0.9rem;
+      margin-bottom: 0.45rem;
+      display: flex; align-items: center; gap: 0.65rem;
+      border-left: 3px solid var(--border);
+    }
+    .queue-item.running  { background: #e8eaf6; border-left-color: var(--primary); }
+    .queue-item.pending  { background: #fff8e1; border-left-color: #f9a825; }
+    .queue-item.completed{ background: #f1f8e9; border-left-color: var(--success); }
+    .queue-item.failed   { background: #ffebee; border-left-color: var(--danger); }
+    .queue-badge {
+      font-size: 0.7rem; font-weight: 700; padding: 0.18rem 0.5rem;
+      border-radius: 20px; flex-shrink: 0; text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .badge-running  { background: var(--primary); color: #fff; }
+    .badge-pending  { background: #f9a825; color: #fff; }
+    .badge-completed{ background: var(--success); color: #fff; }
+    .badge-failed   { background: var(--danger); color: #fff; }
+    .queue-info { flex: 1; min-width: 0; }
+    .queue-code { font-weight: 600; font-size: 0.875rem; }
+    .queue-meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .live-dot {
+      display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+      background: #66bb6a; animation: pulse 1.2s ease-in-out infinite;
+      margin-right: 4px; vertical-align: middle;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* ── Spinner ── */
+    .spinner {
+      display: inline-block; width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff;
+      border-radius: 50%; animation: spin 0.65s linear infinite;
+      vertical-align: middle; margin-right: 5px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; bottom: 1.5rem; right: 1.5rem;
+      background: #323232; color: #fff;
+      padding: 0.65rem 1.1rem; border-radius: 8px;
+      font-size: 0.84rem; box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+      z-index: 999; transition: opacity 0.3s, transform 0.3s;
+    }
+    .toast.hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-title">&#9889; USSD Automator</span>
+  <div class="status-pill"><div class="status-dot"></div><span>Server Online</span></div>
+</div>
+
+<div class="container">
+
+  <!-- Settings bar -->
+  <div class="settings-bar">
+    <div class="fg" style="flex:2; min-width:200px">
+      <label>API Token</label>
+      <input type="password" id="apiToken" placeholder="Leave blank if no token is configured" />
+    </div>
+    <button class="btn btn-outline" onclick="saveToken()">Save Token</button>
+  </div>
+
+  <div class="grid">
+
+    <!-- ── Left: Task Builder ── -->
+    <div class="card">
+      <div class="card-title">&#128295; Task Builder</div>
+
+      <div class="fg">
+        <label>Task Name <span style="color:var(--muted);font-weight:400">(optional, for saving)</span></label>
+        <input type="text" id="taskName" placeholder="e.g. Check Balance" />
+      </div>
+
+      <div class="fg">
+        <label>USSD Code <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="ussdCode" placeholder="e.g. *123#" />
+      </div>
+
+      <div class="fg">
+        <label>Input Sequence</label>
+        <p class="hint">Ordered follow-up inputs sent after each carrier prompt</p>
+        <div id="stepsList"></div>
+        <button class="add-step-btn" onclick="addStep()">+ Add Step</button>
+      </div>
+
+      <div class="row2">
+        <div class="fg">
+          <label>Repeat Count</label>
+          <input type="number" id="repeatCount" value="1" min="1" max="100" />
+        </div>
+        <div class="fg">
+          <label>SIM Slot</label>
+          <p class="hint">-1 = default &nbsp; 0 = SIM 1 &nbsp; 1 = SIM 2</p>
+          <input type="number" id="simSlot" value="-1" min="-1" max="5" />
+        </div>
+      </div>
+
+      <div class="fg">
+        <label>Error Callback URL <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+        <p class="hint">POST sent here when any USSD step fails</p>
+        <input type="text" id="callbackUrl" placeholder="https://your-server.example.com/ussd-error" />
+      </div>
+
+      <div class="fg">
+        <label>Success Callback URL <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+        <p class="hint">POST sent here when the USSD sequence completes successfully</p>
+        <input type="text" id="successCallbackUrl" placeholder="https://your-server.example.com/ussd-success" />
+      </div>
+
+      <div class="btn-group">
+        <button class="btn btn-outline" id="saveTaskBtn" onclick="saveTask()">&#128190; Save Task</button>
+        <button class="btn btn-outline" id="cancelEditBtn" onclick="cancelEdit()" style="display:none">&#10005; Cancel</button>
+        <button class="btn btn-success" id="runBtn" onclick="runTask()">&#9654; Run Now</button>
+        <button class="btn btn-outline" onclick="clearBuilder()" style="margin-left:auto">Clear</button>
+      </div>
+    </div>
+
+    <!-- ── Right: Saved Tasks + Results + History ── -->
+    <div class="stack">
+
+      <!-- Saved Tasks -->
+      <div class="card">
+        <div class="card-title">
+          <span>&#128203; Saved Tasks</span>
+          <button class="btn btn-outline btn-sm" onclick="clearAllTasks()">Clear All</button>
+        </div>
+        <div id="tasksList"></div>
+      </div>
+
+      <!-- Results -->
+      <div class="card">
+        <div class="card-title">
+          <span>&#128202; Results</span>
+          <button class="btn btn-outline btn-sm" onclick="clearResults()">Clear</button>
+        </div>
+        <div class="results-list" id="resultsList">
+          <div class="empty">No results yet. Run a task to see carrier responses here.</div>
+        </div>
+      </div>
+
+      <!-- Execution History -->
+      <div class="card">
+        <div class="card-title">
+          <span>&#128221; Execution History</span>
+          <button class="btn btn-outline btn-sm" onclick="clearHistory()">Clear</button>
+        </div>
+        <div class="results-list" id="historyList">
+          <div class="empty">Loading&hellip;</div>
+        </div>
+      </div>
+
+      <!-- USSD Queue -->
+      <div class="card">
+        <div class="card-title">
+          <span><span class="live-dot" id="queueLiveDot" style="display:none"></span>&#128257; USSD Queue</span>
+          <span id="queueCount" style="font-size:0.78rem;font-weight:400;color:var(--muted)"></span>
+        </div>
+        <div id="queueList"><div class="empty">Queue is empty.</div></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script>
+  // ── State ────────────────────────────────────────────────────────────────
+  let steps = [];
+  let results = [];
+  let tasks = [];           // in-memory cache from GET /tasks
+  let editingTaskId = null; // null = create new, number = updating existing
+
+  // ── Init ─────────────────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('apiToken').value = localStorage.getItem('ussd_api_token') || '';
+    renderSteps();
+    loadTasks();
+    loadHistory();
+    loadQueue();
+  });
+
+  function saveToken() {
+    const val = document.getElementById('apiToken').value.trim();
+    if (val) localStorage.setItem('ussd_api_token', val);
+    else localStorage.removeItem('ussd_api_token');
+    showToast(val ? 'Token saved.' : 'Token cleared.');
+  }
+
+  // ── Auth headers ──────────────────────────────────────────────────────────
+  function authHeaders() {
+    const token = document.getElementById('apiToken').value.trim()
+                  || localStorage.getItem('ussd_api_token') || '';
+    const h = { 'Content-Type': 'application/json' };
+    if (token) h['X-Api-Token'] = token;
+    return h;
+  }
+
+  // ── Steps ─────────────────────────────────────────────────────────────────
+  function addStep(value) {
+    steps.push(value !== undefined ? value : '');
+    renderSteps();
+    // Focus the new input
+    setTimeout(() => {
+      const inputs = document.querySelectorAll('#stepsList input');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    }, 30);
+  }
+
+  function removeStep(i) { steps.splice(i, 1); renderSteps(); }
+  function updateStep(i, v) { steps[i] = v; }
+
+  function renderSteps() {
+    const el = document.getElementById('stepsList');
+    if (!steps.length) { el.innerHTML = ''; return; }
+    el.innerHTML = steps.map((s, i) => `
+      <div class="step-row">
+        <span class="step-num">${i + 1}.</span>
+        <input type="text" value="${esc(s)}" placeholder="e.g. ${i + 1}"
+          oninput="updateStep(${i}, this.value)" />
+        <button class="btn-icon" onclick="removeStep(${i})" title="Remove">&#10005;</button>
+      </div>
+    `).join('');
+  }
+
+  // ── Build task payload ─────────────────────────────────────────────────────
+  function buildTask() {
+    return {
+      name: document.getElementById('taskName').value.trim()
+              || document.getElementById('ussdCode').value.trim()
+              || 'Unnamed Task',
+      ussdCode: document.getElementById('ussdCode').value.trim(),
+      sequence: steps.map(s => s.trim()).filter(Boolean),
+      repeatCount: Math.max(1, parseInt(document.getElementById('repeatCount').value) || 1),
+      simSlot: parseInt(document.getElementById('simSlot').value) ?? -1,
+      callbackUrl: document.getElementById('callbackUrl').value.trim(),
+      successCallbackUrl: document.getElementById('successCallbackUrl').value.trim(),
+    };
+  }
+
+  // ── Tasks API ──────────────────────────────────────────────────────────────
+  async function loadTasks() {
+    try {
+      const res = await fetch('/tasks', { headers: authHeaders() });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      tasks = data.tasks || [];
+      renderTasks();
+    } catch (e) {
+      showToast('Could not load tasks: ' + e.message);
+      renderTasks();
+    }
+  }
+
+  async function saveTask() {
+    const code = document.getElementById('ussdCode').value.trim();
+    if (!code) { showToast('Enter a USSD code first.'); return; }
+    const task = buildTask();
+    try {
+      let res;
+      if (editingTaskId !== null) {
+        res = await fetch(`/tasks/${editingTaskId}`, {
+          method: 'PUT', headers: authHeaders(), body: JSON.stringify(task)
+        });
+      } else {
+        res = await fetch('/tasks', {
+          method: 'POST', headers: authHeaders(), body: JSON.stringify(task)
+        });
+      }
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || `HTTP ${res.status}`);
+      showToast(editingTaskId !== null ? `"${task.name}" updated.` : `"${task.name}" saved.`);
+      if (editingTaskId !== null) cancelEdit();
+      await loadTasks();
+    } catch (e) {
+      showToast('Failed to save: ' + e.message);
+    }
+  }
+
+  function loadTaskById(id, enterEditMode = true) {
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+    document.getElementById('taskName').value = task.name || '';
+    document.getElementById('ussdCode').value = task.ussdCode || '';
+    document.getElementById('repeatCount').value = task.repeatCount ?? 1;
+    document.getElementById('simSlot').value = task.simSlot ?? -1;
+    document.getElementById('callbackUrl').value = task.callbackUrl || '';
+    document.getElementById('successCallbackUrl').value = task.successCallbackUrl || '';
+    steps = Array.isArray(task.sequence) ? [...task.sequence] : [];
+    renderSteps();
+    if (enterEditMode) {
+      editingTaskId = id;
+      updateSaveButton();
+      showToast('Task loaded for editing.');
+    } else {
+      showToast('Task loaded.');
+    }
+  }
+
+  function runSavedTaskById(id) {
+    loadTaskById(id, false);
+    setTimeout(runTask, 80);
+  }
+
+  async function deleteTask(id) {
+    try {
+      const res = await fetch(`/tasks/${id}`, { method: 'DELETE', headers: authHeaders() });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (editingTaskId === id) cancelEdit();
+      await loadTasks();
+      showToast('Task deleted.');
+    } catch (e) {
+      showToast('Failed to delete: ' + e.message);
+    }
+  }
+
+  async function clearAllTasks() {
+    if (!tasks.length) { showToast('No tasks to clear.'); return; }
+    if (!confirm(`Delete all ${tasks.length} saved task(s)?`)) return;
+    try {
+      await Promise.all(tasks.map(t =>
+        fetch(`/tasks/${t.id}`, { method: 'DELETE', headers: authHeaders() })
+      ));
+      cancelEdit();
+      await loadTasks();
+      showToast('All tasks cleared.');
+    } catch (e) {
+      showToast('Failed to clear tasks: ' + e.message);
+    }
+  }
+
+  function cancelEdit() {
+    editingTaskId = null;
+    updateSaveButton();
+  }
+
+  function updateSaveButton() {
+    const saveBtn = document.getElementById('saveTaskBtn');
+    const cancelBtn = document.getElementById('cancelEditBtn');
+    if (editingTaskId !== null) {
+      saveBtn.innerHTML = '&#9998; Update Task';
+      cancelBtn.style.display = '';
+    } else {
+      saveBtn.innerHTML = '&#128190; Save Task';
+      cancelBtn.style.display = 'none';
+    }
+  }
+
+  function clearBuilder() {
+    cancelEdit();
+    document.getElementById('taskName').value = '';
+    document.getElementById('ussdCode').value = '';
+    document.getElementById('repeatCount').value = '1';
+    document.getElementById('simSlot').value = '-1';
+    document.getElementById('callbackUrl').value = '';
+    document.getElementById('successCallbackUrl').value = '';
+    steps = [];
+    renderSteps();
+  }
+
+  function renderTasks() {
+    const el = document.getElementById('tasksList');
+    if (!tasks.length) {
+      el.innerHTML = '<div class="empty">No saved tasks yet.</div>';
+      return;
+    }
+    el.innerHTML = tasks.map(t => `
+      <div class="task-item">
+        <div class="task-info">
+          <div class="task-name">${esc(t.name)}</div>
+          <div class="task-meta">${esc(t.ussdCode)} &middot; ${(t.sequence || []).length} step(s) &middot; &times;${t.repeatCount}</div>
+        </div>
+        <div class="task-actions">
+          <button class="btn btn-outline btn-sm" onclick="loadTaskById(${t.id})">Edit</button>
+          <button class="btn btn-success btn-sm" onclick="runSavedTaskById(${t.id})">&#9654; Run</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteTask(${t.id})">&#10005;</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ── Execution ─────────────────────────────────────────────────────────────
+  async function runTask() {
+    const ussdCode = document.getElementById('ussdCode').value.trim();
+    if (!ussdCode) { showToast('Enter a USSD code first.'); return; }
+
+    const repeatCount = Math.max(1, Math.min(100, parseInt(document.getElementById('repeatCount').value) || 1));
+    const simSlot = parseInt(document.getElementById('simSlot').value);
+    const sequence = steps.map(s => s.trim()).filter(Boolean);
+    const callbackUrl = document.getElementById('callbackUrl').value.trim();
+    const successCallbackUrl = document.getElementById('successCallbackUrl').value.trim();
+    const btn = document.getElementById('runBtn');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Running&hellip;';
+    // Start fast queue polling while waiting for the response
+    scheduleQueuePoll(true);
+
+    try {
+      const res = await fetch('/run-ussd', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ ussdCode, sequence, repeatCount, simSlot: isNaN(simSlot) ? -1 : simSlot, ...(callbackUrl ? {callbackUrl} : {}), ...(successCallbackUrl ? {successCallbackUrl} : {}) }),
+      });
+
+      const data = await res.json();
+      const now = new Date();
+
+      if (!res.ok || !data.success) {
+        pushResult({ success: false, label: ussdCode, text: data.error || `HTTP ${res.status}`, time: now });
+        showToast('Request failed. See results.');
+      } else {
+        // responses contains one final result per run
+        (data.responses || []).forEach((r, i) => {
+          const label = (repeatCount > 1 || r.run > 1) ? `${ussdCode} · Run ${r.run ?? (i + 1)}` : ussdCode;
+          pushResult({ success: r.success, label, text: r.response, time: now });
+        });
+        showToast(`Done — ${data.responses.length} response(s) received.`);
+      }
+    } catch (err) {
+      pushResult({ success: false, label: ussdCode, text: `Network error: ${err.message}`, time: new Date() });
+      showToast('Network error. Is the server running?');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '&#9654; Run Now';
+      loadHistory();
+      loadQueue();
+    }
+  }
+
+  function pushResult(entry) {
+    results.unshift(entry);
+    renderResults();
+  }
+
+  function clearResults() { results = []; renderResults(); }
+
+  function renderResults() {
+    const el = document.getElementById('resultsList');
+    if (!results.length) {
+      el.innerHTML = '<div class="empty">No results yet. Run a task to see carrier responses here.</div>';
+      return;
+    }
+    el.innerHTML = results.map(r => `
+      <div class="result-item ${r.success ? '' : 'fail'}">
+        <div class="result-meta">${fmtTime(r.time)} &middot; ${esc(r.label)}</div>
+        <div class="result-text">${esc(r.text || '')}</div>
+      </div>
+    `).join('');
+  }
+
+  // ── History API ─────────────────────────────────────────────────────────────
+  async function loadHistory() {
+    try {
+      const res = await fetch('/history', { headers: authHeaders() });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      renderHistory(data.history || []);
+    } catch (e) {
+      document.getElementById('historyList').innerHTML =
+        '<div class="empty">Failed to load history.</div>';
+    }
+  }
+
+  async function clearHistory() {
+    if (!confirm('Clear all execution history?')) return;
+    try {
+      await fetch('/history', { method: 'DELETE', headers: authHeaders() });
+      loadHistory();
+      showToast('History cleared.');
+    } catch (e) {
+      showToast('Failed to clear history: ' + e.message);
+    }
+  }
+
+  function renderHistory(list) {
+    const el = document.getElementById('historyList');
+    if (!list.length) {
+      el.innerHTML = '<div class="empty">No execution history yet.</div>';
+      return;
+    }
+    el.innerHTML = list.map(h => `
+      <div class="result-item ${h.success ? '' : 'fail'}">
+        <div class="result-meta">${fmtTimestamp(h.executedAt)} &middot; ${esc(h.ussdCode)}</div>
+        <div class="result-text">${esc(h.success ? (h.response || 'OK') : (h.error || h.response || 'failed'))}</div>
+      </div>
+    `).join('');
+  }
+
+  // ── Queue ─────────────────────────────────────────────────────────────────
+  let _queuePollTimer = null;
+
+  async function loadQueue() {
+    try {
+      const res = await fetch('/queue', { headers: authHeaders() });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      renderQueue(data);
+      scheduleQueuePoll(data.pending > 0 || data.running > 0);
+    } catch (e) {
+      scheduleQueuePoll(false);
+    }
+  }
+
+  function scheduleQueuePoll(active) {
+    clearTimeout(_queuePollTimer);
+    _queuePollTimer = setTimeout(loadQueue, active ? 1500 : 8000);
+  }
+
+  function renderQueue(data) {
+    const jobs = data.jobs || [];
+    const active = data.pending > 0 || data.running > 0;
+
+    // Live indicator
+    const dot = document.getElementById('queueLiveDot');
+    if (dot) dot.style.display = active ? '' : 'none';
+
+    // Count badge
+    const cnt = document.getElementById('queueCount');
+    if (cnt) {
+      if (data.running > 0 && data.pending > 0)
+        cnt.textContent = `${data.running} running · ${data.pending} pending`;
+      else if (data.running > 0)
+        cnt.textContent = `${data.running} running`;
+      else if (data.pending > 0)
+        cnt.textContent = `${data.pending} pending`;
+      else
+        cnt.textContent = '';
+    }
+
+    const el = document.getElementById('queueList');
+    if (!jobs.length) {
+      el.innerHTML = '<div class="empty">Queue is empty.</div>';
+      return;
+    }
+
+    const now = Date.now();
+    el.innerHTML = jobs.map(j => {
+      const badge = `<span class="queue-badge badge-${j.status}">${j.status}</span>`;
+      let meta = '';
+      if (j.status === 'running' && j.startedAt) {
+        const elapsed = Math.round((now - j.startedAt) / 1000);
+        meta = `Running for ${elapsed}s · ${j.repeatCount}×`;
+      } else if (j.status === 'pending') {
+        const wait = Math.round((now - j.createdAt) / 1000);
+        meta = `Waiting ${wait}s · position ${j.position} · ${j.repeatCount}×`;
+      } else if (j.status === 'completed' && j.completedAt) {
+        const took = Math.round((j.completedAt - (j.startedAt || j.createdAt)) / 1000);
+        meta = `Completed in ${took}s`;
+      } else if (j.status === 'failed') {
+        meta = esc(j.error || 'failed');
+      }
+      return `
+        <div class="queue-item ${j.status}">
+          ${badge}
+          <div class="queue-info">
+            <div class="queue-code">${esc(j.ussdCode)}</div>
+            ${meta ? `<div class="queue-meta">${meta}</div>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function esc(s) {
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function fmtTime(t) {
+    try { return new Date(t).toLocaleTimeString(); } catch { return ''; }
+  }
+
+  function fmtTimestamp(ms) {
+    try {
+      const d = new Date(ms);
+      return d.toDateString() === new Date().toDateString()
+        ? d.toLocaleTimeString()
+        : d.toLocaleString();
+    } catch { return ''; }
+  }
+
+  let _toastTimer;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+</script>
+</body>
+</html>
